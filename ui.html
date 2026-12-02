@@ -1,0 +1,89 @@
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 14px;
+    font: 12px/1.4 Inter, "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    color: var(--figma-color-text, #222); background: var(--figma-color-bg, #fff);
+  }
+  .label { font-weight: 600; margin: 0 0 6px; }
+  .seg { display: flex; gap: 4px; margin-bottom: 14px; }
+  .seg label { flex: 1; text-align: center; padding: 7px 2px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--figma-color-border, #e5e5e5); }
+  .seg input { display: none; }
+  .seg label:has(input:checked) { font-weight: 600; border-color: var(--figma-color-border-brand-strong, #0d6efd);
+    background: var(--figma-color-bg-brand-tertiary, #eef5ff); }
+  .check { display: flex; align-items: center; gap: 8px; margin: 7px 0; cursor: pointer; }
+  .check input { margin: 0; }
+  button { width: 100%; margin-top: 12px; padding: 9px; border: 0; border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer;
+    background: var(--figma-color-bg-brand, #0d6efd); color: var(--figma-color-text-onbrand, #fff); }
+  button:disabled { opacity: .4; cursor: default; }
+  #msg { margin-top: 8px; font-size: 11px; white-space: pre-line; color: var(--figma-color-text-secondary, #777); }
+  #msg.err { color: var(--figma-color-text-danger, #d32f2f); }
+</style>
+
+<p class="label">입력 방식</p>
+<div class="seg">
+  <label><input type="radio" name="mode" value="jamo" checked>한글 조합</label>
+  <label><input type="radio" name="mode" value="char">한 글자씩</label>
+</div>
+
+<p class="label">속도</p>
+<div class="seg">
+  <label><input type="radio" name="speed" value="0.5">0.5x</label>
+  <label><input type="radio" name="speed" value="1" checked>1x</label>
+  <label><input type="radio" name="speed" value="1.5">1.5x</label>
+  <label><input type="radio" name="speed" value="2">2x</label>
+</div>
+
+<label class="check"><input type="checkbox" id="humanize" checked>사람처럼 불규칙하게</label>
+<label class="check"><input type="checkbox" id="cursor" checked>커서 보이기</label>
+<label class="check"><input type="checkbox" id="hideCursorAtEnd">다 치면 커서 숨기기</label>
+
+<button id="apply" disabled>텍스트를 선택하세요</button>
+<div id="msg"></div>
+
+<script>
+  var CHECKS = ['humanize', 'cursor', 'hideCursorAtEnd'];
+  function $(id) { return document.getElementById(id); }
+  function pick(name, value) {
+    var r = document.querySelector('input[name=' + name + '][value="' + value + '"]');
+    if (r) r.checked = true;
+  }
+
+  function readOptions() {
+    var o = {
+      mode: document.querySelector('input[name=mode]:checked').value,
+      speed: parseFloat(document.querySelector('input[name=speed]:checked').value)
+    };
+    CHECKS.forEach(function (k) { o[k] = $(k).checked; });
+    return o;
+  }
+
+  function writeOptions(o) {
+    if (!o) return;
+    if (o.mode) pick('mode', o.mode);
+    if (o.speed) pick('speed', o.speed);
+    CHECKS.forEach(function (k) { if (o[k] !== undefined) $(k).checked = !!o[k]; });
+  }
+
+  window.onmessage = function (e) {
+    var m = e.data.pluginMessage;
+    if (!m) return;
+    if (m.type === 'options') writeOptions(m.options);
+    if (m.type === 'selection') {
+      var applied = m.items.some(function (x) { return x.applied; });
+      $('apply').disabled = !m.count;
+      $('apply').textContent = !m.count ? '텍스트를 선택하세요' : applied ? '다시 맞추기' : '적용하기';
+      if (m.count === 1 && m.items[0].applied) writeOptions(m.items[0].options);
+    }
+    if (m.type === 'result') {
+      $('msg').textContent = m.message;
+      $('msg').className = m.ok ? '' : 'err';
+    }
+  };
+
+  $('apply').onclick = function () {
+    $('msg').textContent = '';
+    parent.postMessage({ pluginMessage: { type: 'apply', options: readOptions() } }, '*');
+  };
+</script>
